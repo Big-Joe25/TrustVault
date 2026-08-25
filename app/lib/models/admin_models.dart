@@ -58,7 +58,8 @@ class PlatformAnalytics {
       openFlags: (json['open_flags'] as num?)?.toInt() ?? 0,
       resolvedFlags: (json['resolved_flags'] as num?)?.toInt() ?? 0,
       flagRatePct: (json['flag_rate_pct'] as num?)?.toDouble() ?? 0.0,
-      pendingAdminInvites: (json['pending_admin_invites'] as num?)?.toInt() ?? 0,
+      pendingAdminInvites:
+          (json['pending_admin_invites'] as num?)?.toInt() ?? 0,
       volume7d: (json['volume_7d'] as num?)?.toDouble() ?? 0.0,
       volume30d: (json['volume_30d'] as num?)?.toDouble() ?? 0.0,
     );
@@ -89,6 +90,26 @@ class AdminInvitation {
       acceptedAt: json['accepted_at'] != null
           ? DateTime.parse(json['accepted_at'] as String)
           : null,
+    );
+  }
+}
+
+class AdminUserAssignment {
+  const AdminUserAssignment({
+    required this.userId,
+    required this.adminId,
+    required this.assignedAt,
+  });
+
+  final String userId;
+  final String adminId;
+  final DateTime assignedAt;
+
+  factory AdminUserAssignment.fromJson(Map<String, dynamic> json) {
+    return AdminUserAssignment(
+      userId: json['user_id'] as String,
+      adminId: json['admin_id'] as String,
+      assignedAt: DateTime.parse(json['assigned_at'] as String),
     );
   }
 }
@@ -159,7 +180,8 @@ class TransactionFlag {
 
   factory TransactionFlag.fromJson(Map<String, dynamic> json) {
     final tx = json['transactions'] as Map<String, dynamic>?;
-    final profile = tx != null ? (tx['profiles'] as Map<String, dynamic>?) : null;
+    final profile =
+        tx != null ? (tx['profiles'] as Map<String, dynamic>?) : null;
 
     return TransactionFlag(
       id: json['id'] as String,
@@ -169,7 +191,9 @@ class TransactionFlag {
       status: json['status'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
       resolvedBy: json['resolved_by'] as String?,
-      resolvedAt: json['resolved_at'] != null ? DateTime.parse(json['resolved_at'] as String) : null,
+      resolvedAt: json['resolved_at'] != null
+          ? DateTime.parse(json['resolved_at'] as String)
+          : null,
       resolutionNote: json['resolution_note'] as String?,
       transactionType: tx?['type'] as String?,
       transactionAmount: (tx?['amount'] as num?)?.toDouble(),
