@@ -24,6 +24,7 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
   List<Profile> _users = [];
   List<Profile> _admins = [];
   List<AdminInvitation> _invitations = [];
+  List<AdminUserAssignment> _assignments = [];
   bool _loading = true;
   String? _error;
   final _searchController = TextEditingController();
@@ -64,12 +65,14 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
         _admin.fetchUsers(query: _searchController.text.trim()),
         _admin.fetchAdmins(),
         _admin.fetchAdminInvitations(),
+        _admin.fetchAdminUserAssignments(),
       ]);
       if (mounted) {
         setState(() {
           _users = results[0] as List<Profile>;
           _admins = results[1] as List<Profile>;
           _invitations = results[2] as List<AdminInvitation>;
+          _assignments = results[3] as List<AdminUserAssignment>;
           _error = null;
         });
       }
@@ -77,6 +80,108 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
       if (mounted && isInitial) setState(() => _error = 'Failed to load users');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _assignAdmin(Profile profile) async {
+    final availableAdmins =
+        _admins.where((admin) => admin.role == UserRole.admin).toList();
+    AdminUserAssignment? currentAssignment;
+    for (final assignment in _assignments) {
+      if (assignment.userId == profile.id) {
+        currentAssignment = assignment;
+        break;
+      }
+    }
+    final displayName =
+        profile.fullName.isEmpty ? profile.email : profile.fullName;
+    var selectedAdminId = currentAssignment?.adminId ?? '';
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text('Assign $displayName'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'The selected admin will be the only admin who can access this user and their queues.',
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: selectedAdminId,
+                    decoration:
+                        const InputDecoration(labelText: 'Assigned admin'),
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('Unassigned'),
+                      ),
+                      for (final admin in availableAdmins)
+                        DropdownMenuItem(
+                          value: admin.id,
+                          child: Text(
+                            admin.fullName.isEmpty
+                                ? admin.email
+                                : admin.fullName,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      setDialogState(() => selectedAdminId = value ?? '');
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  child: const Text('Save Assignment'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirm != true ||
+        selectedAdminId == (currentAssignment?.adminId ?? '')) {
+      return;
+    }
+
+    try {
+      await _admin.setUserAdminAssignment(
+        userId: profile.id,
+        adminId: selectedAdminId.isEmpty ? null : selectedAdminId,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              selectedAdminId.isEmpty
+                  ? '$displayName is now unassigned'
+                  : '$displayName was assigned successfully',
+            ),
+            backgroundColor: AppColors.primaryNavy,
+          ),
+        );
+        _load();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(mapRpcError(e))),
+        );
+      }
     }
   }
 
@@ -130,13 +235,17 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       value: selectedRole,
-                      decoration: const InputDecoration(labelText: 'Account Role'),
+                      decoration:
+                          const InputDecoration(labelText: 'Account Role'),
                       items: const [
-                        DropdownMenuItem(value: 'user', child: Text('Normal User')),
+                        DropdownMenuItem(
+                            value: 'user', child: Text('Normal User')),
                         DropdownMenuItem(value: 'admin', child: Text('Admin')),
-                        DropdownMenuItem(value: 'super_admin', child: Text('Super Admin')),
+                        DropdownMenuItem(
+                            value: 'super_admin', child: Text('Super Admin')),
                       ],
-                      onChanged: (val) => setDialogState(() => selectedRole = val!),
+                      onChanged: (val) =>
+                          setDialogState(() => selectedRole = val!),
                     ),
                   ],
                 ),
@@ -187,7 +296,8 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Admin access granted or invitation sent to $email'),
+              content:
+                  Text('Admin access granted or invitation sent to $email'),
               backgroundColor: AppColors.success,
             ),
           );
@@ -218,7 +328,10 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
             const SizedBox(height: 12),
             Text(
               'Warning: This action will permanently remove their profile, wallet account, and linked data. This action cannot be undone.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.error),
             ),
           ],
         ),
@@ -243,7 +356,8 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${profile.fullName.isEmpty ? profile.email : profile.fullName} account deleted'),
+            content: Text(
+                '${profile.fullName.isEmpty ? profile.email : profile.fullName} account deleted'),
             backgroundColor: AppColors.primaryNavy,
           ),
         );
@@ -274,7 +388,8 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
                 items: const [
                   DropdownMenuItem(value: 'user', child: Text('User')),
                   DropdownMenuItem(value: 'admin', child: Text('Admin')),
-                  DropdownMenuItem(value: 'super_admin', child: Text('Super Admin')),
+                  DropdownMenuItem(
+                      value: 'super_admin', child: Text('Super Admin')),
                 ],
                 onChanged: (val) => setDialogState(() => selectedRole = val!),
               ),
@@ -328,7 +443,8 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Are you sure you want to ${isFrozen ? 'unfreeze' : 'freeze'} ${profile.fullName}?'),
+            Text(
+                'Are you sure you want to ${isFrozen ? 'unfreeze' : 'freeze'} ${profile.fullName}?'),
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
@@ -362,7 +478,9 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
       await _admin.setAccountStatus(
         profileId: profile.id,
         status: isFrozen ? 'verified' : 'frozen',
-        reason: reasonController.text.trim().isEmpty ? null : reasonController.text.trim(),
+        reason: reasonController.text.trim().isEmpty
+            ? null
+            : reasonController.text.trim(),
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -384,7 +502,15 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
 
   @override
   Widget build(BuildContext context) {
-    final pendingInvites = _invitations.where((i) => i.acceptedAt == null).toList();
+    final pendingInvites =
+        _invitations.where((i) => i.acceptedAt == null).toList();
+    final assignmentsByUser = {
+      for (final assignment in _assignments)
+        assignment.userId: assignment.adminId,
+    };
+    final adminsById = {
+      for (final admin in _admins) admin.id: admin,
+    };
 
     return Padding(
       padding: context.adminPagePadding.copyWith(bottom: 16),
@@ -393,7 +519,8 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
         children: [
           ResponsivePageHeader(
             title: 'User Management',
-            subtitle: 'Create accounts, manage roles, freeze users, and review admin invitations',
+            subtitle:
+                'Create accounts, manage roles, freeze users, and review admin invitations',
             actions: [
               FilledButton.icon(
                 onPressed: _createAccount,
@@ -432,7 +559,8 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
                         onSubmitted: (_) => _load(),
                       ),
                       const SizedBox(height: 10),
-                      ElevatedButton(onPressed: _load, child: const Text('Search')),
+                      ElevatedButton(
+                          onPressed: _load, child: const Text('Search')),
                     ],
                   )
                 : Row(
@@ -456,9 +584,15 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
                   ),
           const SizedBox(height: 16),
           Expanded(
-            child: _loading && _users.isEmpty && _admins.isEmpty && _invitations.isEmpty
+            child: _loading &&
+                    _users.isEmpty &&
+                    _admins.isEmpty &&
+                    _invitations.isEmpty
                 ? const Center(child: CircularProgressIndicator())
-                : _error != null && _users.isEmpty && _admins.isEmpty && _invitations.isEmpty
+                : _error != null &&
+                        _users.isEmpty &&
+                        _admins.isEmpty &&
+                        _invitations.isEmpty
                     ? ErrorBanner(message: _error!)
                     : TabBarView(
                         controller: _tabController,
@@ -468,6 +602,9 @@ class _SuperAdminUsersScreenState extends State<SuperAdminUsersScreen>
                             onFreeze: _toggleFreeze,
                             onChangeRole: _changeRole,
                             onDelete: _deleteUser,
+                            onAssignAdmin: _assignAdmin,
+                            assignmentsByUser: assignmentsByUser,
+                            adminsById: adminsById,
                             showRoleActions: true,
                           ),
                           _UserList(
@@ -494,6 +631,9 @@ class _UserList extends StatelessWidget {
     required this.onChangeRole,
     required this.onDelete,
     required this.showRoleActions,
+    this.onAssignAdmin,
+    this.assignmentsByUser = const {},
+    this.adminsById = const {},
   });
 
   final List<Profile> users;
@@ -501,6 +641,9 @@ class _UserList extends StatelessWidget {
   final void Function(Profile) onChangeRole;
   final void Function(Profile) onDelete;
   final bool showRoleActions;
+  final void Function(Profile)? onAssignAdmin;
+  final Map<String, String> assignmentsByUser;
+  final Map<String, Profile> adminsById;
 
   @override
   Widget build(BuildContext context) {
@@ -519,11 +662,19 @@ class _UserList extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: ListView.separated(
         itemCount: users.length,
-        separatorBuilder: (context, index) => Divider(height: 1, color: AppColors.borderGrey.withValues(alpha: 0.6)),
+        separatorBuilder: (context, index) => Divider(
+            height: 1, color: AppColors.borderGrey.withValues(alpha: 0.6)),
         itemBuilder: (context, index) {
           final profile = users[index];
           final isFrozen = profile.accountStatus == AccountStatus.frozen;
           final isAdmin = profile.role != UserRole.user;
+          final assignedAdminId = assignmentsByUser[profile.id];
+          final assignedAdmin = adminsById[assignedAdminId];
+          final assignedAdminLabel = assignedAdmin == null
+              ? 'Unassigned'
+              : assignedAdmin.fullName.isEmpty
+                  ? assignedAdmin.email
+                  : assignedAdmin.fullName;
           final actionButtons = Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -533,12 +684,20 @@ class _UserList extends StatelessWidget {
                   onPressed: () => onChangeRole(profile),
                   child: const Text('Change Role'),
                 ),
+              if (!isAdmin && onAssignAdmin != null)
+                OutlinedButton.icon(
+                  onPressed: () => onAssignAdmin!(profile),
+                  icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                  label: const Text('Assign Admin'),
+                ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: isFrozen ? AppColors.success : AppColors.error,
+                  foregroundColor:
+                      isFrozen ? AppColors.success : AppColors.error,
                 ),
                 onPressed: () => onFreeze(profile),
-                icon: Icon(isFrozen ? Icons.lock_open : Icons.ac_unit, size: 18),
+                icon:
+                    Icon(isFrozen ? Icons.lock_open : Icons.ac_unit, size: 18),
                 label: Text(isFrozen ? 'Unfreeze' : 'Freeze'),
               ),
               IconButton(
@@ -566,8 +725,14 @@ class _UserList extends StatelessWidget {
                             ? AppColors.error.withValues(alpha: 0.15)
                             : AppColors.secondaryBlue.withValues(alpha: 0.12),
                         child: Icon(
-                          isFrozen ? Icons.ac_unit : (isAdmin ? Icons.admin_panel_settings : Icons.person),
-                          color: isFrozen ? AppColors.error : AppColors.secondaryBlue,
+                          isFrozen
+                              ? Icons.ac_unit
+                              : (isAdmin
+                                  ? Icons.admin_panel_settings
+                                  : Icons.person),
+                          color: isFrozen
+                              ? AppColors.error
+                              : AppColors.secondaryBlue,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -575,22 +740,36 @@ class _UserList extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(profile.fullName.isEmpty ? 'Unnamed User' : profile.fullName),
-                            Text(profile.email, style: Theme.of(context).textTheme.bodySmall),
+                            Text(profile.fullName.isEmpty
+                                ? 'Unnamed User'
+                                : profile.fullName),
+                            Text(profile.email,
+                                style: Theme.of(context).textTheme.bodySmall),
                             const SizedBox(height: 4),
                             Wrap(
                               spacing: 8,
                               runSpacing: 4,
                               children: [
-                                _Badge(label: profile.role.value, color: AppColors.primaryNavy),
+                                _Badge(
+                                    label: profile.role.value,
+                                    color: AppColors.primaryNavy),
                                 _Badge(
                                   label: profile.accountStatus.label,
-                                  color: isFrozen ? AppColors.error : AppColors.secondaryBlue,
+                                  color: isFrozen
+                                      ? AppColors.error
+                                      : AppColors.secondaryBlue,
                                 ),
                                 _Badge(
                                   label: 'KYC: ${profile.kycStatus.value}',
                                   color: AppColors.textGrey,
                                 ),
+                                if (!isAdmin)
+                                  _Badge(
+                                    label: 'Admin: $assignedAdminLabel',
+                                    color: assignedAdmin == null
+                                        ? AppColors.accentGold
+                                        : AppColors.secondaryBlue,
+                                  ),
                               ],
                             ),
                           ],
@@ -612,29 +791,43 @@ class _UserList extends StatelessWidget {
                   ? AppColors.error.withValues(alpha: 0.15)
                   : AppColors.secondaryBlue.withValues(alpha: 0.12),
               child: Icon(
-                isFrozen ? Icons.ac_unit : (isAdmin ? Icons.admin_panel_settings : Icons.person),
+                isFrozen
+                    ? Icons.ac_unit
+                    : (isAdmin ? Icons.admin_panel_settings : Icons.person),
                 color: isFrozen ? AppColors.error : AppColors.secondaryBlue,
               ),
             ),
-            title: Text(profile.fullName.isEmpty ? 'Unnamed User' : profile.fullName),
+            title: Text(
+                profile.fullName.isEmpty ? 'Unnamed User' : profile.fullName),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(profile.email, style: Theme.of(context).textTheme.bodySmall),
+                Text(profile.email,
+                    style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    _Badge(label: profile.role.value, color: AppColors.primaryNavy),
+                    _Badge(
+                        label: profile.role.value,
+                        color: AppColors.primaryNavy),
                     _Badge(
                       label: profile.accountStatus.label,
-                      color: isFrozen ? AppColors.error : AppColors.secondaryBlue,
+                      color:
+                          isFrozen ? AppColors.error : AppColors.secondaryBlue,
                     ),
                     _Badge(
                       label: 'KYC: ${profile.kycStatus.value}',
                       color: AppColors.textGrey,
                     ),
+                    if (!isAdmin)
+                      _Badge(
+                        label: 'Admin: $assignedAdminLabel',
+                        color: assignedAdmin == null
+                            ? AppColors.accentGold
+                            : AppColors.secondaryBlue,
+                      ),
                   ],
                 ),
               ],
@@ -669,7 +862,8 @@ class _InvitationList extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: ListView.separated(
         itemCount: invitations.length,
-        separatorBuilder: (context, index) => Divider(height: 1, color: AppColors.borderGrey.withValues(alpha: 0.6)),
+        separatorBuilder: (context, index) => Divider(
+            height: 1, color: AppColors.borderGrey.withValues(alpha: 0.6)),
         itemBuilder: (context, index) {
           final invite = invitations[index];
           return ListTile(

@@ -77,7 +77,8 @@ class AdminService {
       'approve_funding_request',
       params: {
         'p_request_id': requestId,
-        'p_decline_reason': approve ? null : (declineReason ?? 'Declined by admin'),
+        'p_decline_reason':
+            approve ? null : (declineReason ?? 'Declined by admin'),
       },
     );
   }
@@ -85,7 +86,8 @@ class AdminService {
   Future<List<Map<String, dynamic>>> fetchWithdrawalQueue() async {
     final data = await _client
         .from('transactions')
-        .select('*, accounts!from_account_id(profiles(id, full_name, email, account_status, kyc_status))')
+        .select(
+            '*, accounts!from_account_id(profiles(id, full_name, email, account_status, kyc_status))')
         .eq('type', 'withdrawal')
         .eq('status', 'pending')
         .order('created_at', ascending: true);
@@ -114,13 +116,28 @@ class AdminService {
         ? await _client
             .from('profiles')
             .select()
-            .or('full_name.ilike.%${query.trim()}%,email.ilike.%${query.trim()}%')
+            .or(
+                'full_name.ilike.%${query.trim()}%,email.ilike.%${query.trim()}%')
             .order('created_at', ascending: false)
         : await _client
             .from('profiles')
             .select()
             .order('created_at', ascending: false);
-    return (data as List).map((row) => Profile.fromJson(Map<String, dynamic>.from(row as Map))).toList();
+    return (data as List)
+        .map((row) => Profile.fromJson(Map<String, dynamic>.from(row as Map)))
+        .toList();
+  }
+
+  Future<List<Profile>> fetchAssignedUsers() async {
+    final data = await _client
+        .from('profiles')
+        .select()
+        .eq('role', 'user')
+        .order('full_name');
+
+    return (data as List)
+        .map((row) => Profile.fromJson(Map<String, dynamic>.from(row as Map)))
+        .toList();
   }
 
   Future<void> setAccountStatus({
@@ -167,7 +184,10 @@ class AdminService {
         .select('*, transactions(*, profiles!initiated_by(email))')
         .order('created_at', ascending: false);
 
-    return (data as List).map((row) => TransactionFlag.fromJson(Map<String, dynamic>.from(row as Map))).toList();
+    return (data as List)
+        .map((row) =>
+            TransactionFlag.fromJson(Map<String, dynamic>.from(row as Map)))
+        .toList();
   }
 
   Future<void> resolveFlag({
@@ -194,7 +214,10 @@ class AdminService {
         .order('created_at', ascending: false)
         .limit(limit);
 
-    return (data as List).map((row) => AuditLogItem.fromJson(Map<String, dynamic>.from(row as Map))).toList();
+    return (data as List)
+        .map((row) =>
+            AuditLogItem.fromJson(Map<String, dynamic>.from(row as Map)))
+        .toList();
   }
 
   Future<void> manageUserRole({
@@ -236,18 +259,46 @@ class AdminService {
         .order('created_at', ascending: false);
 
     return (data as List)
-        .map((row) => AdminInvitation.fromJson(Map<String, dynamic>.from(row as Map)))
+        .map((row) =>
+            AdminInvitation.fromJson(Map<String, dynamic>.from(row as Map)))
         .toList();
   }
 
   Future<List<Profile>> fetchAdmins() async {
-    final data = await _client
-        .from('profiles')
-        .select()
-        .inFilter('role', ['admin', 'super_admin'])
-        .order('created_at', ascending: false);
+    final data = await _client.from('profiles').select().inFilter(
+        'role', ['admin', 'super_admin']).order('created_at', ascending: false);
 
-    return (data as List).map((row) => Profile.fromJson(Map<String, dynamic>.from(row as Map))).toList();
+    return (data as List)
+        .map((row) => Profile.fromJson(Map<String, dynamic>.from(row as Map)))
+        .toList();
+  }
+
+  Future<List<AdminUserAssignment>> fetchAdminUserAssignments() async {
+    final data = await _client
+        .from('admin_user_assignments')
+        .select()
+        .order('assigned_at', ascending: false);
+
+    return (data as List)
+        .map(
+          (row) => AdminUserAssignment.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> setUserAdminAssignment({
+    required String userId,
+    String? adminId,
+  }) async {
+    await _client.rpc(
+      'set_user_admin_assignment',
+      params: {
+        'p_user_id': userId,
+        'p_admin_id': adminId,
+      },
+    );
   }
 
   Future<String?> createUserAccount({

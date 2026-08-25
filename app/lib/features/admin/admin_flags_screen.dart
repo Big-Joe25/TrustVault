@@ -89,21 +89,30 @@ class _AdminFlagsScreenState extends State<AdminFlagsScreen> {
               children: [
                 AdminPageHeader(
                   title: 'Flags Queue',
-                  subtitle: 'Monitor transaction flags you raised — resolution is handled by Super Admin',
+                  subtitle:
+                      'Monitor flags for assigned users — resolution is handled by Super Admin',
                   onRefresh: _load,
                 ),
                 if (openCount > 0) ...[
                   const SizedBox(height: 12),
-                  AdminInfoBanner(message: '$openCount flag(s) awaiting Super Admin resolution'),
+                  AdminInfoBanner(
+                      message:
+                          '$openCount flag(s) awaiting Super Admin resolution'),
                 ],
               ],
             ),
           ),
         ),
         if (_loading && _flags.isEmpty)
-          const SliverFillRemaining(child: Center(child: CircularProgressIndicator(color: AppColors.secondaryBlue)))
+          const SliverFillRemaining(
+              child: Center(
+                  child: CircularProgressIndicator(
+                      color: AppColors.secondaryBlue)))
         else if (_error != null && _flags.isEmpty)
-          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: ErrorBanner(message: _error!)))
+          SliverToBoxAdapter(
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: ErrorBanner(message: _error!)))
         else if (_flags.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
@@ -112,7 +121,8 @@ class _AdminFlagsScreenState extends State<AdminFlagsScreen> {
                 child: EmptyState(
                   icon: Icons.outlined_flag,
                   title: 'No flags raised',
-                  message: 'Raise flags from the Transactions screen when you spot suspicious activity.',
+                  message:
+                      'Raise flags from the Transactions screen when you spot suspicious activity.',
                 ),
               ),
             ),
@@ -136,10 +146,14 @@ class _AdminFlagsScreenState extends State<AdminFlagsScreen> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: (isOpen ? AppColors.error : AppColors.textMuted).withValues(alpha: 0.12),
+                          color:
+                              (isOpen ? AppColors.error : AppColors.textMuted)
+                                  .withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Icon(Icons.flag_rounded, color: isOpen ? AppColors.error : AppColors.textMuted),
+                        child: Icon(Icons.flag_rounded,
+                            color:
+                                isOpen ? AppColors.error : AppColors.textMuted),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -148,16 +162,30 @@ class _AdminFlagsScreenState extends State<AdminFlagsScreen> {
                           children: [
                             Row(
                               children: [
-                                Expanded(child: Text('Reason: ${flag.reason}', style: AppTypography.textTheme.titleMedium)),
-                                StatusPill(label: flag.status.toUpperCase(), color: isOpen ? AppColors.error : AppColors.success),
+                                Expanded(
+                                    child: Text('Reason: ${flag.reason}',
+                                        style: AppTypography
+                                            .textTheme.titleMedium)),
+                                StatusPill(
+                                    label: flag.status.toUpperCase(),
+                                    color: isOpen
+                                        ? AppColors.error
+                                        : AppColors.success),
                               ],
                             ),
                             const SizedBox(height: 4),
-                            if (flag.userEmail != null) Text('User: ${flag.userEmail}', style: AppTypography.textTheme.bodySmall),
+                            if (flag.userEmail != null)
+                              Text('User: ${flag.userEmail}',
+                                  style: AppTypography.textTheme.bodySmall),
                             if (flag.transactionAmount != null)
-                              Text('Tx: ${flag.transactionType?.toUpperCase()} · ${formatNaira(flag.transactionAmount!)}', style: AppTypography.textTheme.bodySmall),
-                            Text('Raised at: ${formatDate(flag.createdAt)}', style: AppTypography.textTheme.bodySmall),
-                            if (flag.resolutionNote != null) Text('Resolution: ${flag.resolutionNote}', style: AppTypography.textTheme.bodySmall),
+                              Text(
+                                  'Tx: ${flag.transactionType?.toUpperCase()} · ${formatNaira(flag.transactionAmount!)}',
+                                  style: AppTypography.textTheme.bodySmall),
+                            Text('Raised at: ${formatDate(flag.createdAt)}',
+                                style: AppTypography.textTheme.bodySmall),
+                            if (flag.resolutionNote != null)
+                              Text('Resolution: ${flag.resolutionNote}',
+                                  style: AppTypography.textTheme.bodySmall),
                           ],
                         ),
                       ),
